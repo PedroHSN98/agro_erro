@@ -67,6 +67,42 @@ export function estimarFundoClaro(gray) {
   return bg;
 }
 
+/** Matiz (0-360°) e saturação (0-1) HSV de um pixel RGB. */
+function hueSat(r, g, b) {
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const diff = max - min;
+  if (diff === 0 || max === 0) return { hue: 0, sat: 0 };
+  let hue;
+  if (max === r) hue = 60 * (((g - b) / diff) % 6);
+  else if (max === g) hue = 60 * ((b - r) / diff + 2);
+  else hue = 60 * ((r - g) / diff + 4);
+  if (hue < 0) hue += 360;
+  return { hue, sat: diff / max };
+}
+
+/**
+ * Mapa "é cor de grão?" (0 ou saturação×255) para o modo solo/palhada.
+ * Separar por LUMINÂNCIA ou por excesso de verde (brilho/verdor absolutos)
+ * falha: torrões e sombras da terra variam tanto quanto o próprio grão, e
+ * chegam a "parecer" meio esverdeados o bastante para colar tudo num blobão.
+ * O MATIZ, porém, é estável: solo (marrom/avermelhado) fica bem longe do
+ * matiz verde-amarelado do grão, mesmo com brilho ou leve verdor parecidos —
+ * e exigir saturação mínima descarta pixels desbotados (cinza/sombra), cujo
+ * matiz é ruído. Pixels fora da faixa viram 0 (não-grão).
+ */
+export function indiceCorGrao(data, w, h, params) {
+  const { matizMinGrao, matizMaxGrao, saturacaoMinGrao } = params;
+  const idx = new Uint8ClampedArray(w * h);
+  for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+    const { hue, sat } = hueSat(data[i], data[i + 1], data[i + 2]);
+    if (sat < saturacaoMinGrao) continue;
+    if (hue < matizMinGrao || hue > matizMaxGrao) continue;
+    idx[p] = Math.round(sat * 255);
+  }
+  return idx;
+}
+
 /**
  * Binariza o mapa de luminância. foreground (1) = grão.
  * invert=true quando os grãos são CLAROS sobre fundo escuro (solo).

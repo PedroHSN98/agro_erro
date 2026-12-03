@@ -1,4 +1,4 @@
-const CACHE_NAME = 'agroperda-v7';
+const CACHE_NAME = 'agroperda-v8';
 
 // Arquivos locais pré-cacheados para uso offline (os recursos de CDN —
 // Tailwind e o ícone — são buscados pela rede quando houver internet).

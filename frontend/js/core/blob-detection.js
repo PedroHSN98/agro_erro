@@ -5,7 +5,10 @@
 
 /**
  * Rotulagem de componentes conexos por flood fill (BFS, vizinhança 4).
- * @returns {Array<{area,cx,cy,minX,maxX,minY,maxY}>}
+ * Acumula também os momentos de 2ª ordem (sumXX/sumYY/sumXY), usados por
+ * `elongacao()` para medir alongamento de um jeito que não se engana com
+ * traços na diagonal (ver comentário lá).
+ * @returns {Array<{area,cx,cy,minX,maxX,minY,maxY,sumXX,sumYY,sumXY}>}
  */
 export function connectedComponents(bin, w, h) {
   const visitado = new Uint8Array(w * h);
@@ -21,6 +24,9 @@ export function connectedComponents(bin, w, h) {
     let area = 0;
     let sumX = 0;
     let sumY = 0;
+    let sumXX = 0;
+    let sumYY = 0;
+    let sumXY = 0;
     let minX = w;
     let maxX = 0;
     let minY = h;
@@ -33,6 +39,9 @@ export function connectedComponents(bin, w, h) {
       area++;
       sumX += x;
       sumY += y;
+      sumXX += x * x;
+      sumYY += y * y;
+      sumXY += x * y;
       if (x < minX) minX = x;
       if (x > maxX) maxX = x;
       if (y < minY) minY = y;
@@ -47,9 +56,42 @@ export function connectedComponents(bin, w, h) {
         fila[tail++] = j;
       }
     }
-    blobs.push({ area, cx: sumX / area, cy: sumY / area, minX, maxX, minY, maxY });
+    blobs.push({
+      area,
+      cx: sumX / area,
+      cy: sumY / area,
+      minX,
+      maxX,
+      minY,
+      maxY,
+      sumXX,
+      sumYY,
+      sumXY,
+    });
   }
   return blobs;
+}
+
+/**
+ * Alongamento de um blob (razão entre os dois eixos principais da sua
+ * distribuição de pixels), via autovalores da matriz de covariância.
+ * Ao contrário da razão de aspecto do bounding box, NÃO se engana com um
+ * traço fino na diagonal: um graveto/caule torto pode caber numa caixa
+ * quase quadrada (bbox com razão ~1) e ainda assim ser bem alongado ao
+ * longo do seu próprio eixo — é isso que este cálculo mede. Retorna ~1
+ * para um grão redondo/ovalado e cresce bastante para traços/linhas.
+ */
+export function elongacao(b) {
+  const varX = b.sumXX / b.area - b.cx * b.cx;
+  const varY = b.sumYY / b.area - b.cy * b.cy;
+  const covXY = b.sumXY / b.area - b.cx * b.cy;
+  const traco = varX + varY;
+  const det = varX * varY - covXY * covXY;
+  const disc = Math.max(0, (traco * traco) / 4 - det);
+  const raiz = Math.sqrt(disc);
+  const lambda1 = traco / 2 + raiz;
+  const lambda2 = Math.max(1e-6, traco / 2 - raiz);
+  return Math.sqrt(lambda1 / lambda2);
 }
 
 /**

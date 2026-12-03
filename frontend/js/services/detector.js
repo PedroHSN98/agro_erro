@@ -8,8 +8,9 @@ import {
   binarize,
   abertura,
   estimarFundoClaro,
+  indiceCorGrao,
 } from '../core/image-processing.js';
-import { connectedComponents, centroidesDeBlobs } from '../core/blob-detection.js';
+import { connectedComponents, centroidesDeBlobs, elongacao } from '../core/blob-detection.js';
 import { PARAMS } from '../config/deteccao.js';
 
 /**
@@ -42,16 +43,28 @@ export function detectarEmImagem(imgData, opts = {}) {
   const h = imgData.height;
   const data = imgData.data;
 
-  const gray = toGrayscale(data, w, h);
-  const otsu = otsuThreshold(gray);
-  // Em fundo claro, limita o limiar a (fundo × fator) para pegar só o que é
-  // bem escuro (semente) e ignorar texto/sombra impressos que vazam no papel.
-  let thr = otsu;
-  if (!invert) {
+  // Em fundo escuro (solo/palhada), separar por LUMINÂNCIA ou por "verdor"
+  // absoluto (brilho/verde isolados) falha: torrões e sombras da terra
+  // variam tanto quanto o próprio grão, e chegam a parecer esverdeados o
+  // bastante pra colar tudo. Usamos o MATIZ (cor pura, sem brilho) com um
+  // mínimo de saturação como mapa de "escuridão" ali — bem mais estável.
+  let bin;
+  if (invert) {
+    // indiceCorGrao já zera tudo que não é "cor de grão" (matiz/saturação
+    // fora da faixa) — qualquer pixel não-zero que sobrou já é candidato.
+    // Não usar Otsu aqui: a massa de fundo é quase toda zero, um caso
+    // degenerado em que o Otsu escolhe limiar 0 e vira "tudo é grão".
+    const idx = indiceCorGrao(data, w, h, PARAMS);
+    bin = binarize(idx, w, h, 1, true);
+  } else {
+    const gray = toGrayscale(data, w, h);
+    const otsu = otsuThreshold(gray);
+    // Em fundo claro, limita o limiar a (fundo × fator) para pegar só o que é
+    // bem escuro (semente) e ignorar texto/sombra impressos que vazam no papel.
     const bg = estimarFundoClaro(gray);
-    thr = Math.min(otsu, Math.round(bg * PARAMS.fatorEscuridao));
+    const thr = Math.min(otsu, Math.round(bg * PARAMS.fatorEscuridao));
+    bin = binarize(gray, w, h, thr, false);
   }
-  let bin = binarize(gray, w, h, thr, invert);
 
   // Remove pixels da cor dos marcadores para não contá-los como grãos
   if (corExcluir) {
@@ -88,13 +101,19 @@ export function detectarEmImagem(imgData, opts = {}) {
 
   // Filtro de forma: grão é compacto e arredondado. Descarta linhas/traços
   // (razão de aspecto alta) e contornos vazados (baixo preenchimento) — ex.:
-  // vinco do papel, borda, retângulo desenhado a caneta.
+  // vinco do papel, borda, retângulo desenhado a caneta. `elongacao` cobre o
+  // caso que a razão de aspecto da caixa não pega: um caule/graveto torto na
+  // DIAGONAL cabe numa caixa quase quadrada mesmo sendo um traço bem fino.
   blobs = blobs.filter((b) => {
     const bw = b.maxX - b.minX + 1;
     const bh = b.maxY - b.minY + 1;
     const aspecto = Math.max(bw, bh) / Math.min(bw, bh);
     const extent = b.area / (bw * bh);
-    return aspecto <= PARAMS.aspectoMax && extent >= PARAMS.extentMin;
+    return (
+      aspecto <= PARAMS.aspectoMax &&
+      extent >= PARAMS.extentMin &&
+      elongacao(b) <= PARAMS.elongacaoMax
+    );
   });
 
   // Descarta blobs que encostam na faixa útil (contorno/sombra residual do papel)

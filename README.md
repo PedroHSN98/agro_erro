@@ -9,6 +9,34 @@ usando o **PMS (peso de mil sementes)** de cada cultura.
 Funciona **offline** e é instalável no celular (PWA). A detecção não depende
 de internet nem de servidor — roda 100% no cliente.
 
+## Instalação (passo a passo)
+
+Pré-requisitos: **Git** e **Python 3** instalados (`python --version` deve
+mostrar 3.x). Nada mais — o frontend não tem build, não usa `npm`.
+
+1. **Clone o repositório:**
+   ```bash
+   git clone https://github.com/PedroHSN98/agro_erro.git
+   cd agro_erro
+   ```
+2. **Rode o frontend** (é só isso que é necessário no dia a dia):
+   ```bash
+   cd frontend
+   python -m http.server 8080
+   ```
+3. Abra **http://localhost:8080/index.html** no navegador.
+
+Pronto — é o suficiente para usar o app. O **backend** (seção abaixo) é
+opcional e só importa quando houver um modelo de IA treinado (Fase 5 do
+roadmap); hoje ele é um stub e o app funciona sem ele.
+
+> ⚠️ **Atualizou o código e o navegador não aplicou a mudança?** Alguns
+> navegadores guardam os arquivos `.js` em cache de forma agressiva. Dê um
+> hard refresh (`Ctrl+Shift+R`) ou, se persistir, feche a aba, pare o
+> servidor (`Ctrl+C` no terminal) e suba de novo numa porta diferente
+> (`python -m http.server 8081`, por exemplo) — isso força o navegador a
+> buscar tudo de novo.
+
 ## Estrutura do projeto
 
 ```
@@ -37,8 +65,9 @@ clássico por um modelo de IA no futuro não exige mexer na UI.
 
 ## Como rodar (frontend)
 
-Precisa ser servido por HTTP (o service worker e os ES Modules não funcionam
-via `file://`).
+Resumo rápido — veja a seção **Instalação** acima para o passo a passo
+completo. Precisa ser servido por HTTP (o service worker e os ES Modules
+não funcionam via `file://`):
 
 ```bash
 cd frontend
