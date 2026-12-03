@@ -1,0 +1,11 @@
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.4
+pydantic-settings==2.7.1
+python-multipart==0.0.20
+
+# --- Fases futuras (descomente quando for treinar/servir o modelo) ---
+# ultralytics==8.3.*        # treino/inferência YOLO
+# onnxruntime==1.20.*       # inferência ONNX leve
+# pillow==11.*              # manipulação de imagens
+# numpy==2.*

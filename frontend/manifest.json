@@ -1,0 +1,17 @@
+{
+  "name": "AgroPerda Visão",
+  "short_name": "AgroPerda",
+  "description": "Calculadora de perda de grãos na colheita por foto e PMS",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#15803d",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/628/628283.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

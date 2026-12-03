@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>AgroPerda Visão — Cálculo de Perda na Colheita</title>
+
+  <!-- Configurações PWA para instalação no celular -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#15803d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="AgroPerda">
+  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/628/628283.png">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans pb-12">
+
+  <!-- Cabeçalho -->
+  <header class="bg-green-700 text-white shadow-md sticky top-0 z-20">
+    <div class="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between">
+      <div>
+        <h1 class="text-lg font-bold tracking-tight flex items-center gap-2">
+          <span>🌱</span> AgroPerda Visão
+        </h1>
+        <p class="text-xs text-green-100">Estimativa de perda na colheita por foto e PMS</p>
+      </div>
+      <span class="text-xs bg-green-800 px-2.5 py-1 rounded-full font-medium">PWA v1.0</span>
+    </div>
+  </header>
+
+  <main class="max-w-3xl mx-auto px-4 pt-5 space-y-5">
+
+    <!-- 1. Configuração da Cultura e Parâmetros -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-4">
+      <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500">1. Parâmetros do Talhão e Gabarito</h2>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Cultura</label>
+          <!-- Opções geradas por js/main.js a partir de config/culturas.js -->
+          <select id="culturaSelect" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-medium focus:border-green-600 focus:outline-none"></select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Tamanho do Gabarito</label>
+          <select id="gabaritoSelect" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2.5 text-sm font-medium focus:border-green-600 focus:outline-none">
+            <option value="15x10">15 × 10 cm (0,015 m²)</option>
+            <option value="20x20">20 × 20 cm (0,040 m²)</option>
+            <option value="50x50">50 × 50 cm (0,250 m²)</option>
+            <option value="custom">Personalizado (cm)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Dimensões personalizadas -->
+      <div id="customDimBox" class="hidden grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Largura (cm)</label>
+          <input type="number" id="larguraInput" value="15" min="1" step="0.5" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Comprimento (cm)</label>
+          <input type="number" id="comprimentoInput" value="10" min="1" step="0.5" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">PMS (g / 1.000 grãos)</label>
+          <input type="number" id="pmsInput" value="50" min="0.1" step="0.1" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Produtividade (kg/ha)</label>
+          <input type="number" id="prodInput" value="1500" min="1" step="10" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold">
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Captura e Contagem Visual -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500">2. Foto e Contagem de Grãos</h2>
+        <span id="areaBadge" class="text-xs font-semibold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">Área: 0,015 m²</span>
+      </div>
+
+      <!-- Botões de entrada -->
+      <div class="flex flex-wrap gap-2">
+        <label class="flex-1 min-w-[140px] cursor-pointer bg-green-700 hover:bg-green-800 text-white text-sm font-semibold py-2.5 px-4 rounded-xl text-center transition shadow-sm">
+          📷 Tirar / Enviar Foto
+          <input type="file" id="fotoInput" accept="image/*" capture="environment" class="hidden">
+        </label>
+        <button id="btnExemplo" type="button" class="bg-amber-100 hover:bg-amber-200 text-amber-900 text-sm font-semibold py-2.5 px-4 rounded-xl transition">
+          🧪 Foto de Exemplo
+        </button>
+      </div>
+
+      <!-- Área da imagem / Canvas -->
+      <div class="relative bg-slate-900 rounded-xl overflow-hidden flex items-center justify-center min-h-[240px] border border-slate-300">
+        <canvas id="fotoCanvas" class="max-w-full max-h-[420px] block cursor-crosshair"></canvas>
+        <div id="placeholderMsg" class="text-center p-6 text-slate-400 text-sm">
+          Tire uma foto do interior do gabarito ou clique em <strong>Foto de Exemplo</strong> para testar.
+        </div>
+      </div>
+
+      <p class="text-xs text-slate-500">
+        💡 <strong>Dica:</strong> Toque em cima de um grão na imagem para <strong>adicionar</strong> uma marcação, ou toque em um círculo vermelho para <strong>remover</strong>.
+      </p>
+
+      <!-- Controles de detecção automática -->
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Modo de fundo</label>
+            <select id="modoFundoSelect" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium focus:border-green-600 focus:outline-none">
+              <option value="claro">Folha branca (grãos escuros)</option>
+              <option value="escuro">Solo / palhada (grãos claros)</option>
+            </select>
+          </div>
+          <div>
+            <label class="flex items-center justify-between text-xs font-semibold text-slate-600 mb-1">
+              <span>Sensibilidade / tamanho mín.</span>
+              <span id="sensValor" class="text-slate-400 font-normal">médio</span>
+            </label>
+            <input type="range" id="sensSlider" min="1" max="100" value="40" class="w-full accent-green-600 cursor-pointer">
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <label class="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-600">
+            <input type="checkbox" id="marcadoresCheck" class="w-4 h-4 accent-green-600 rounded">
+            Gabarito com marcadores nos cantos
+          </label>
+          <div id="corMarcadorBox" class="hidden items-center gap-2">
+            <label class="text-xs font-semibold text-slate-600">Cor do marcador</label>
+            <select id="corMarcadorSelect" class="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs font-medium focus:border-green-600 focus:outline-none">
+              <option value="magenta">Magenta / Rosa</option>
+              <option value="ciano">Ciano / Azul-claro</option>
+              <option value="laranja">Laranja</option>
+            </select>
+            <span id="marcadoresBadge" class="text-xs font-semibold bg-slate-200 text-slate-600 px-2 py-1 rounded-lg">0/4</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ações de contagem -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <div class="flex gap-2 flex-wrap">
+          <button id="btnDetectar" type="button" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold py-2 px-3.5 rounded-xl transition">
+            ✨ Detectar Grãos (Auto)
+          </button>
+          <button id="btnLimparPontos" type="button" class="bg-slate-200 hover:bg-slate-300 text-slate-700 text-sm font-semibold py-2 px-3 rounded-xl transition">
+            Limpar
+          </button>
+          <button id="btnExportar" type="button" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold py-2 px-3 rounded-xl transition" title="Exportar imagem + rótulos (JSON) para treinar IA no futuro">
+            💾 Exportar rótulos
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
+          <span class="text-xs font-semibold text-slate-600">Grãos na foto:</span>
+          <input type="number" id="graosInput" value="0" min="0" class="w-16 text-center font-bold text-base bg-white border border-slate-300 rounded-lg py-0.5">
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Resultado da Amostra Atual -->
+    <section class="bg-white rounded-2xl shadow-sm border border-green-200 p-4 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold uppercase tracking-wider text-green-800">3. Resultado desta Amostra</h2>
+        <button id="btnSomarTalhao" type="button" class="bg-green-700 hover:bg-green-800 text-white text-xs font-bold py-2 px-3 rounded-xl transition">
+          + Somar ao Talhão
+        </button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2.5 text-center">
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <div class="text-xs text-slate-500 font-medium">Perda (kg/ha)</div>
+          <div id="resKgHa" class="text-lg sm:text-xl font-extrabold text-slate-800 mt-0.5">0,00</div>
+        </div>
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <div class="text-xs text-slate-500 font-medium">Sacas (60 kg)</div>
+          <div id="resSacas" class="text-lg sm:text-xl font-extrabold text-slate-800 mt-0.5">0,00</div>
+        </div>
+        <div class="bg-green-50 p-3 rounded-xl border border-green-200">
+          <div class="text-xs text-green-700 font-semibold">Perda (%)</div>
+          <div id="resPerc" class="text-lg sm:text-xl font-extrabold text-green-700 mt-0.5">0,00%</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Acumulado do Talhão (Várias Amostras) -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500">4. Média Acumulada do Talhão</h2>
+        <button id="btnZerarTalhao" type="button" class="text-xs text-red-600 hover:underline font-semibold">Zerar histórico</button>
+      </div>
+
+      <div id="listaAmostras" class="text-xs text-slate-500 italic">
+        Nenhuma amostra adicionada ainda. Tire fotos de pontos diferentes e clique em "+ Somar ao Talhão".
+      </div>
+
+      <div id="resumoTalhaoBox" class="hidden bg-slate-800 text-white rounded-xl p-4 space-y-3">
+        <div class="flex justify-between text-xs text-slate-300 border-b border-slate-700 pb-2">
+          <span>Amostras: <strong id="totAmostras" class="text-white">0</strong></span>
+          <span>Área total: <strong id="totArea" class="text-white">0,000 m²</strong></span>
+          <span>Grãos: <strong id="totGraos" class="text-white">0</strong></span>
+        </div>
+        <div class="grid grid-cols-3 gap-2 text-center">
+          <div>
+            <div class="text-[11px] text-slate-400">Média kg/ha</div>
+            <div id="medKgHa" class="text-base font-bold text-amber-400">0,00</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-slate-400">Média sc/ha</div>
+            <div id="medSacas" class="text-base font-bold text-white">0,00</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-slate-400">Perda Média</div>
+            <div id="medPerc" class="text-base font-bold text-green-400">0,00%</div>
+          </div>
+        </div>
+        <button id="btnCopiarWhats" type="button" class="w-full bg-green-600 hover:bg-green-500 text-white text-xs font-bold py-2.5 rounded-lg transition">
+          📋 Copiar Relatório para WhatsApp
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

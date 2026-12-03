@@ -1,0 +1,23 @@
+# Python / backend
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# Node (caso adicione ferramentas no futuro)
+node_modules/
+
+# Modelos treinados / datasets (grandes — não versionar)
+*.pt
+*.onnx
+*.tflite
+datasets/
+rotulos_exportados/
+
+# SO / editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log

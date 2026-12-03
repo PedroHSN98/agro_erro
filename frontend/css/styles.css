@@ -1,0 +1,8 @@
+/* Estilos próprios do app (o layout usa Tailwind via CDN). */
+body {
+  -webkit-tap-highlight-color: transparent;
+}
+
+canvas {
+  touch-action: manipulation;
+}
