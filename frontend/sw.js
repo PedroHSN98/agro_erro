@@ -1,4 +1,4 @@
-const CACHE_NAME = 'agroperda-v5';
+const CACHE_NAME = 'agroperda-v7';
 
 // Arquivos locais pré-cacheados para uso offline (os recursos de CDN —
 // Tailwind e o ícone — são buscados pela rede quando houver internet).
@@ -40,21 +40,21 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Network-first para navegação (HTML), cache-first para os demais assets.
+// NETWORK-FIRST para tudo: quando há internet, sempre usa a versão mais nova
+// (nunca serve código JS velho do cache); offline, cai no cache como reserva.
 self.addEventListener('fetch', (event) => {
   const req = event.request;
-  const isHTML = req.mode === 'navigate' || req.destination === 'document';
-  if (isHTML) {
-    event.respondWith(
-      fetch(req)
-        .then((resp) => {
+  if (req.method !== 'GET') return;
+  event.respondWith(
+    fetch(req)
+      .then((resp) => {
+        // Atualiza o cache com a resposta nova (só same-origin e resposta ok).
+        if (resp && resp.ok && new URL(req.url).origin === self.location.origin) {
           const copy = resp.clone();
           caches.open(CACHE_NAME).then((c) => c.put(req, copy));
-          return resp;
-        })
-        .catch(() => caches.match(req).then((r) => r || caches.match('./index.html'))),
-    );
-  } else {
-    event.respondWith(caches.match(req).then((r) => r || fetch(req)));
-  }
+        }
+        return resp;
+      })
+      .catch(() => caches.match(req).then((r) => r || caches.match('./index.html'))),
+  );
 });

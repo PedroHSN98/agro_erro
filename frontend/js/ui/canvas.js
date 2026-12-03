@@ -9,8 +9,11 @@ export const ctx = canvas.getContext('2d');
 /** Fabricador de ImageData usado pelo warp de perspectiva. */
 export const createImageData = (w, h) => ctx.createImageData(w, h);
 
-/** Desenha a imagem atual e os pontos (grãos) marcados. */
-export function renderCanvas() {
+/**
+ * Desenha SOMENTE a imagem (sem marcadores/ROI). Usado antes de ler os
+ * pixels para detecção, para não capturar os desenhos de overlay.
+ */
+export function desenharBase() {
   const img = estado.imagemAtual;
   if (!img) return;
   el.placeholderMsg.classList.add('hidden');
@@ -22,6 +25,30 @@ export function renderCanvas() {
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+}
+
+/** Escurece tudo fora da área demarcada e desenha sua borda. */
+function desenharRoi() {
+  const r = estado.roi;
+  if (!r) return;
+  ctx.save();
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.45)';
+  ctx.fillRect(0, 0, canvas.width, r.y);
+  ctx.fillRect(0, r.y + r.h, canvas.width, canvas.height - (r.y + r.h));
+  ctx.fillRect(0, r.y, r.x, r.h);
+  ctx.fillRect(r.x + r.w, r.y, canvas.width - (r.x + r.w), r.h);
+  ctx.strokeStyle = '#22c55e';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 4]);
+  ctx.strokeRect(r.x, r.y, r.w, r.h);
+  ctx.restore();
+}
+
+/** Desenha a imagem, a área demarcada e os pontos (grãos) marcados. */
+export function renderCanvas() {
+  if (!estado.imagemAtual) return;
+  desenharBase();
+  desenharRoi();
 
   estado.pontos.forEach((p, idx) => {
     ctx.beginPath();

@@ -9,4 +9,6 @@ export const estado = {
   pontos: [],
   /** Amostras acumuladas do talhão: {area, graos, pms, prod}. */
   amostrasTalhao: [],
+  /** Área demarcada manualmente (ROI) em coords do canvas: {x,y,w,h} ou null. */
+  roi: null,
 };

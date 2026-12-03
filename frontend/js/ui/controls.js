@@ -4,7 +4,14 @@
  */
 import { el } from './dom.js';
 import { estado } from './estado.js';
-import { canvas, ctx, createImageData, renderCanvas, desenharGabarito } from './canvas.js';
+import {
+  canvas,
+  ctx,
+  createImageData,
+  renderCanvas,
+  desenharBase,
+  desenharGabarito,
+} from './canvas.js';
 import { gerarImagemExemplo } from './imagem-exemplo.js';
 
 import { detectarEmImagem } from '../services/detector.js';
@@ -22,6 +29,11 @@ import { warpPerspective, getHomografia, inversa3x3, aplicarHomografia } from '.
 import { CORES_MARCADOR, PARAMS } from '../config/deteccao.js';
 import { getCultura } from '../config/culturas.js';
 import { num, area, pct } from '../utils/format.js';
+
+/** Modo "demarcar área" ativo e estado do arrasto. */
+let demarcando = false;
+let arrastando = false;
+let origem = { x: 0, y: 0 };
 
 /* ----------------------------- leitura de estado ----------------------------- */
 
@@ -99,8 +111,7 @@ function detectarGraos() {
     alert('Envie uma foto ou clique em "Foto de Exemplo" primeiro.');
     return;
   }
-  renderCanvas();
-  const srcData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  desenharBase(); // imagem limpa, sem overlays, para ler os pixels
   const w = canvas.width;
   const h = canvas.height;
   const invert = el.modoFundoSelect.value === 'escuro';
@@ -109,7 +120,18 @@ function detectarGraos() {
   let resultado;
   let cantos = null;
 
-  if (el.marcadoresCheck.checked) {
+  if (estado.roi) {
+    // Conta apenas dentro da área demarcada manualmente
+    const r = estado.roi;
+    const x = Math.max(0, Math.round(r.x));
+    const y = Math.max(0, Math.round(r.y));
+    const rw = Math.min(w - x, Math.round(r.w));
+    const rh = Math.min(h - y, Math.round(r.h));
+    const sub = ctx.getImageData(x, y, rw, rh);
+    resultado = detectarEmImagem(sub, { invert, sliderVal });
+    resultado.pontos = resultado.pontos.map((p) => ({ x: p.x + x, y: p.y + y }));
+  } else if (el.marcadoresCheck.checked) {
+    const srcData = ctx.getImageData(0, 0, w, h);
     const alvo = CORES_MARCADOR[el.corMarcadorSelect.value];
     cantos = findMarkers(srcData.data, w, h, alvo);
     if (!cantos) {
@@ -135,6 +157,7 @@ function detectarGraos() {
     const Hi = inversa3x3(getHomografia(cantos, wOut, hOut));
     resultado.pontos = resultado.pontos.map((p) => aplicarHomografia(Hi, p));
   } else {
+    const srcData = ctx.getImageData(0, 0, w, h);
     resultado = detectarEmImagem(srcData, { invert, sliderVal });
   }
 
@@ -199,14 +222,22 @@ function wireImagem() {
   });
 }
 
+/** Converte coordenadas de um evento de ponteiro para coords do canvas. */
+function posCanvas(e) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: (e.clientX - rect.left) * (canvas.width / rect.width),
+    y: (e.clientY - rect.top) * (canvas.height / rect.height),
+  };
+}
+
 function wireDeteccao() {
   el.btnDetectar.addEventListener('click', detectarGraos);
 
+  // Toque/clique: no modo demarcar não adiciona ponto (o arrasto desenha a área)
   el.canvas.addEventListener('click', (e) => {
-    if (!estado.imagemAtual) return;
-    const rect = canvas.getBoundingClientRect();
-    const x = (e.clientX - rect.left) * (canvas.width / rect.width);
-    const y = (e.clientY - rect.top) * (canvas.height / rect.height);
+    if (!estado.imagemAtual || demarcando) return;
+    const { x, y } = posCanvas(e);
 
     const idxRemover = estado.pontos.findIndex((p) => Math.hypot(p.x - x, p.y - y) <= 15);
     if (idxRemover !== -1) estado.pontos.splice(idxRemover, 1);
@@ -215,6 +246,59 @@ function wireDeteccao() {
     el.graosInput.value = estado.pontos.length;
     renderCanvas();
     atualizarCalculos();
+  });
+
+  // Arrasto para desenhar a área demarcada (ROI)
+  el.canvas.addEventListener('pointerdown', (e) => {
+    if (!demarcando || !estado.imagemAtual) return;
+    e.preventDefault();
+    origem = posCanvas(e);
+    arrastando = true;
+    estado.roi = { x: origem.x, y: origem.y, w: 0, h: 0 };
+  });
+
+  el.canvas.addEventListener('pointermove', (e) => {
+    if (!demarcando || !arrastando) return;
+    e.preventDefault();
+    const p = posCanvas(e);
+    estado.roi = {
+      x: Math.min(origem.x, p.x),
+      y: Math.min(origem.y, p.y),
+      w: Math.abs(p.x - origem.x),
+      h: Math.abs(p.y - origem.y),
+    };
+    renderCanvas();
+  });
+
+  const fimArrasto = () => {
+    if (!arrastando) return;
+    arrastando = false;
+    // descarta retângulos minúsculos (toque acidental)
+    if (estado.roi && (estado.roi.w < 10 || estado.roi.h < 10)) estado.roi = null;
+    el.btnLimparArea.classList.toggle('hidden', !estado.roi);
+    renderCanvas();
+  };
+  el.canvas.addEventListener('pointerup', fimArrasto);
+  el.canvas.addEventListener('pointercancel', fimArrasto);
+
+  // Liga/desliga o modo demarcar
+  el.btnDemarcar.addEventListener('click', () => {
+    demarcando = !demarcando;
+    el.btnDemarcar.textContent = demarcando ? '✏️ Demarcando… (arraste)' : '✏️ Demarcar área';
+    el.btnDemarcar.classList.toggle('bg-green-600', demarcando);
+    el.btnDemarcar.classList.toggle('text-white', demarcando);
+    el.btnDemarcar.classList.toggle('bg-slate-200', !demarcando);
+    el.btnDemarcar.classList.toggle('text-slate-700', !demarcando);
+    el.demarcarHint.classList.toggle('hidden', !demarcando);
+    el.btnLimparArea.classList.toggle('hidden', !estado.roi && !demarcando);
+    // evita rolagem da página durante o arrasto no celular
+    canvas.style.touchAction = demarcando ? 'none' : 'manipulation';
+  });
+
+  el.btnLimparArea.addEventListener('click', () => {
+    estado.roi = null;
+    el.btnLimparArea.classList.add('hidden');
+    renderCanvas();
   });
 
   el.btnLimparPontos.addEventListener('click', () => {

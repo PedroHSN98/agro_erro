@@ -27,6 +27,11 @@ export const el = {
   corMarcadorSelect: $('corMarcadorSelect'),
   marcadoresBadge: $('marcadoresBadge'),
 
+  // Demarcar área (ROI manual)
+  btnDemarcar: $('btnDemarcar'),
+  btnLimparArea: $('btnLimparArea'),
+  demarcarHint: $('demarcarHint'),
+
   // Ações
   btnDetectar: $('btnDetectar'),
   btnLimparPontos: $('btnLimparPontos'),
